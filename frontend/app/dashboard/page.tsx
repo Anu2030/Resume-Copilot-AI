@@ -35,6 +35,35 @@ function ScoreCard({ label, value }: { label: string; value: number }) {
   );
 }
 
+function RoadmapPhase({ title, phase }: { title: string; phase: any }) {
+  if (!phase) return null;
+  return (
+    <div className="bg-gray-50 rounded-lg p-4">
+      <h4 className="font-semibold text-indigo-700 mb-2">{title}</h4>
+      <p className="text-sm text-gray-600 mb-2">
+        <span className="font-medium">Focus:</span> {phase.focus_area}
+      </p>
+      <ul className="list-disc list-inside text-sm text-gray-700 mb-3">
+        {phase.goals?.map((g: string, i: number) => (
+          <li key={i}>{g}</li>
+        ))}
+      </ul>
+      <div className="flex flex-col gap-2">
+        {phase.weekly_breakdown?.map((w: any, i: number) => (
+          <div key={i} className="text-xs bg-white p-2 rounded border">
+            <p className="font-medium">Week {w.week}</p>
+            <ul className="list-disc list-inside text-gray-600">
+              {w.tasks?.map((t: string, j: number) => (
+                <li key={j}>{t}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { getToken } = useAuth();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -44,6 +73,8 @@ export default function Dashboard() {
   const [loadingStep, setLoadingStep] = useState("");
   const [rewrite, setRewrite] = useState<any>(null);
   const [rewriteLoading, setRewriteLoading] = useState(false);
+  const [roadmap, setRoadmap] = useState<any>(null);
+  const [roadmapLoading, setRoadmapLoading] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -108,6 +139,25 @@ export default function Dashboard() {
     const data = await res.json();
     setRewrite(data.rewritten);
     setRewriteLoading(false);
+  };
+
+  const handleRoadmap = async () => {
+    if (!resumeId) {
+      alert("Analyze a resume first.");
+      return;
+    }
+    setRoadmapLoading(true);
+    const token = await getToken();
+    const res = await fetch(
+      `http://localhost:8000/roadmap/generate/${resumeId}?role_name=${encodeURIComponent(role)}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    const data = await res.json();
+    setRoadmap(data.roadmap);
+    setRoadmapLoading(false);
   };
 
   return (
@@ -306,6 +356,27 @@ export default function Dashboard() {
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+          </div>
+
+          {/* Roadmap */}
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-semibold">30/60/90 Day Roadmap</h3>
+              <button
+                onClick={handleRoadmap}
+                className="px-4 py-2 bg-teal-600 text-white rounded hover:bg-teal-700 text-sm"
+              >
+                {roadmapLoading ? "Generating..." : "Generate Roadmap"}
+              </button>
+            </div>
+
+            {roadmap && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <RoadmapPhase title="First 30 Days" phase={roadmap.day_30} />
+                <RoadmapPhase title="Days 31-60" phase={roadmap.day_60} />
+                <RoadmapPhase title="Days 61-90" phase={roadmap.day_90} />
               </div>
             )}
           </div>

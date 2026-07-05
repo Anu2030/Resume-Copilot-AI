@@ -1,5 +1,5 @@
 from app.core.llm_client import rewrite_resume_section
-
+from app.core.llm_client import generate_roadmap
 from app.core.scoring import calculate_role_match, calculate_ats_score
 from app.core.llm_client import get_recruiter_feedback
 
@@ -162,3 +162,34 @@ async def rewrite_resume(resume_id: str, role_name: str, creds=Depends(clerk_aut
     rewritten = rewrite_resume_section(parsed_resume, role_name)
 
     return {"resume_id": resume_id, "role": role_name, "rewritten": rewritten}
+@app.post("/roadmap/generate/{resume_id}")
+async def create_roadmap(resume_id: str, role_name: str, creds=Depends(clerk_auth_guard)):
+    user_id = creds.decoded.get("sub")
+
+    resume_result = supabase.table("resumes").select("*").eq("id", resume_id).eq("user_id", user_id).execute()
+    if not resume_result.data:
+        return {"error": "Resume not found or access denied"}
+
+    parsed_resume = resume_result.data[0]["parsed_json"]
+    if not parsed_resume:
+        return {"error": "Resume not parsed yet."}
+
+    # Get latest analysis for this resume to reuse missing skills/certs
+    analysis_result = (
+        supabase.table("analyses")
+        .select("*")
+        .eq("resume_id", resume_id)
+        .eq("role", role_name)
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    if not analysis_result.data:
+        return {"error": "No analysis found. Run scoring first."}
+
+    missing_skills = analysis_result.data[0]["missing_skills"]
+    missing_certifications = analysis_result.data[0]["missing_certifications"]
+
+    roadmap = generate_roadmap(parsed_resume, role_name, missing_skills, missing_certifications)
+
+    return {"resume_id": resume_id, "role": role_name, "roadmap": roadmap}

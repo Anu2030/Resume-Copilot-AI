@@ -140,3 +140,62 @@ Return ONLY valid JSON (no markdown, no backticks) in this exact structure:
         return json.loads(cleaned)
     except json.JSONDecodeError:
         return {"error": "Failed to parse AI response", "raw_response": response_text}
+def generate_roadmap(parsed_resume: dict, role_name: str, missing_skills: list, missing_certifications: list) -> dict:
+    prompt = f"""
+You are a career coach creating a personalized learning roadmap for a candidate targeting the role: {role_name}.
+
+Candidate's current resume summary (JSON):
+{json.dumps(parsed_resume, indent=2)}
+
+Missing skills to address: {missing_skills}
+Missing certifications to consider: {missing_certifications}
+
+Create a realistic 30/60/90 day roadmap to help this candidate become interview-ready.
+Be specific and actionable - name actual topics, tools, or resources to focus on each phase.
+Assume the candidate can dedicate about 1-2 hours per day.
+
+Return ONLY valid JSON (no markdown, no backticks) in this exact structure:
+
+{{
+  "day_30": {{
+    "focus_area": "",
+    "goals": [],
+    "weekly_breakdown": [
+      {{"week": 1, "tasks": []}},
+      {{"week": 2, "tasks": []}},
+      {{"week": 3, "tasks": []}},
+      {{"week": 4, "tasks": []}}
+    ]
+  }},
+  "day_60": {{
+    "focus_area": "",
+    "goals": [],
+    "weekly_breakdown": [
+      {{"week": 5, "tasks": []}},
+      {{"week": 6, "tasks": []}},
+      {{"week": 7, "tasks": []}},
+      {{"week": 8, "tasks": []}}
+    ]
+  }},
+  "day_90": {{
+    "focus_area": "",
+    "goals": [],
+    "weekly_breakdown": [
+      {{"week": 9, "tasks": []}},
+      {{"week": 10, "tasks": []}},
+      {{"week": 11, "tasks": []}},
+      {{"week": 12, "tasks": []}}
+    ]
+  }}
+}}
+"""
+    response_text = call_llm(prompt, model="gemini")
+    cleaned = response_text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        cleaned = cleaned.replace("json\n", "", 1).replace("json", "", 1)
+
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        return {"error": "Failed to parse AI response", "raw_response": response_text}
