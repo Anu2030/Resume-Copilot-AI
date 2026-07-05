@@ -199,3 +199,37 @@ Return ONLY valid JSON (no markdown, no backticks) in this exact structure:
         return json.loads(cleaned)
     except json.JSONDecodeError:
         return {"error": "Failed to parse AI response", "raw_response": response_text}
+def recommend_projects(missing_skills: list, role_name: str) -> dict:
+    prompt = f"""
+You are a career mentor recommending portfolio projects for a candidate targeting the role: {role_name}.
+
+Their missing skills are: {missing_skills}
+
+Recommend 3-5 specific, buildable projects that would help them demonstrate these missing skills.
+Prioritize projects that are realistic to complete in 1-3 weeks and would look impressive on GitHub/resume.
+
+Return ONLY valid JSON (no markdown, no backticks) in this exact structure:
+
+{{
+  "projects": [
+    {{
+      "title": "",
+      "difficulty": "Beginner/Intermediate/Advanced",
+      "technologies": [],
+      "dataset": "",
+      "learning_outcome": "",
+      "github_description": ""
+    }}
+  ]
+}}
+"""
+    response_text = call_llm(prompt, model="gemini")
+    cleaned = response_text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        cleaned = cleaned.replace("json\n", "", 1).replace("json", "", 1)
+
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        return {"error": "Failed to parse AI response", "raw_response": response_text}

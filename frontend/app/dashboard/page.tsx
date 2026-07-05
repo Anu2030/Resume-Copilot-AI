@@ -75,6 +75,8 @@ export default function Dashboard() {
   const [rewriteLoading, setRewriteLoading] = useState(false);
   const [roadmap, setRoadmap] = useState<any>(null);
   const [roadmapLoading, setRoadmapLoading] = useState(false);
+  const [projects, setProjects] = useState<any[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -158,6 +160,25 @@ export default function Dashboard() {
     const data = await res.json();
     setRoadmap(data.roadmap);
     setRoadmapLoading(false);
+  };
+
+  const handleProjectRecommendations = async () => {
+    if (!resumeId) {
+      alert("Analyze a resume first.");
+      return;
+    }
+    setProjectsLoading(true);
+    const token = await getToken();
+    const res = await fetch(
+      `http://localhost:8000/projects/recommend/${resumeId}?role_name=${encodeURIComponent(role)}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    const data = await res.json();
+    setProjects(data.recommendations?.projects || []);
+    setProjectsLoading(false);
   };
 
   return (
@@ -377,6 +398,54 @@ export default function Dashboard() {
                 <RoadmapPhase title="First 30 Days" phase={roadmap.day_30} />
                 <RoadmapPhase title="Days 31-60" phase={roadmap.day_60} />
                 <RoadmapPhase title="Days 61-90" phase={roadmap.day_90} />
+              </div>
+            )}
+          </div>
+
+          {/* Project Recommendations */}
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-semibold">Recommended Projects</h3>
+              <button
+                onClick={handleProjectRecommendations}
+                className="px-4 py-2 bg-pink-600 text-white rounded hover:bg-pink-700 text-sm"
+              >
+                {projectsLoading ? "Finding projects..." : "Recommend Projects"}
+              </button>
+            </div>
+
+            {projects.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {projects.map((p, i) => (
+                  <div key={i} className="border rounded-lg p-4 flex flex-col gap-2">
+                    <div className="flex justify-between items-start">
+                      <h4 className="font-medium">{p.title}</h4>
+                      <span className="text-xs bg-gray-200 px-2 py-1 rounded-full">
+                        {p.difficulty}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {p.technologies?.map((t: string, j: number) => (
+                        <span
+                          key={j}
+                          className="bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded-full"
+                        >
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="text-xs text-gray-600">
+                      <span className="font-medium">Dataset:</span> {p.dataset}
+                    </p>
+                    <p className="text-xs text-gray-600">
+                      <span className="font-medium">Learning outcome:</span>{" "}
+                      {p.learning_outcome}
+                    </p>
+                    <p className="text-sm text-gray-700 border-t pt-2 mt-1">
+                      {p.github_description}
+                    </p>
+                  </div>
+                ))}
               </div>
             )}
           </div>
