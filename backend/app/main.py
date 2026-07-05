@@ -1,4 +1,5 @@
 from app.core.llm_client import generate_cover_letter
+from app.core.llm_client import generate_linkedin_suggestions
 from app.core.llm_client import rewrite_resume_section
 from app.core.llm_client import generate_roadmap
 from app.core.scoring import calculate_role_match, calculate_ats_score
@@ -249,3 +250,19 @@ async def create_cover_letter(resume_id: str, role_name: str, company_name: str 
     result = generate_cover_letter(parsed_resume, role_name, company_name)
 
     return {"resume_id": resume_id, "role": role_name, "company_name": company_name, "cover_letter": result.get("cover_letter", "")}
+
+@app.post("/linkedin/suggest/{resume_id}")
+async def get_linkedin_suggestions(resume_id: str, role_name: str, creds=Depends(clerk_auth_guard)):
+    user_id = creds.decoded.get("sub")
+
+    resume_result = supabase.table("resumes").select("*").eq("id", resume_id).eq("user_id", user_id).execute()
+    if not resume_result.data:
+        return {"error": "Resume not found or access denied"}
+
+    parsed_resume = resume_result.data[0]["parsed_json"]
+    if not parsed_resume:
+        return {"error": "Resume not parsed yet. Call /resume/parse first."}
+
+    suggestions = generate_linkedin_suggestions(parsed_resume, role_name)
+
+    return {"resume_id": resume_id, "role": role_name, "suggestions": suggestions}

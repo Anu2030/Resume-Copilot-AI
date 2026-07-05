@@ -96,6 +96,10 @@ export default function Dashboard() {
   const [companyName, setCompanyName] = useState("");
   const [coverLetter, setCoverLetter] = useState("");
   const [coverLetterLoading, setCoverLetterLoading] = useState(false);
+  const [linkedinSuggestions, setLinkedinSuggestions] = useState<any>(null);
+  const [linkedinLoading, setLinkedinLoading] = useState(false);
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [copiedAbout, setCopiedAbout] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -119,6 +123,13 @@ export default function Dashboard() {
       body: formData,
     });
     const uploadData = await uploadRes.json();
+
+    if (!uploadData.data || uploadData.data.length === 0) {
+      alert(`Upload failed: ${uploadData.error || uploadData.message || "Unknown error. Check that the backend is running and you are signed in."}`);
+      setLoadingStep("");
+      return;
+    }
+
     const newResumeId = uploadData.data[0].id;
     setResumeId(newResumeId);
 
@@ -238,6 +249,37 @@ export default function Dashboard() {
     const data = await res.json();
     setCoverLetter(data.cover_letter || "");
     setCoverLetterLoading(false);
+  };
+
+  const handleLinkedIn = async () => {
+    if (!resumeId) {
+      alert("Analyze a resume first.");
+      return;
+    }
+    setLinkedinLoading(true);
+    const token = await getToken();
+    const res = await fetch(
+      `http://localhost:8000/linkedin/suggest/${resumeId}?role_name=${encodeURIComponent(role)}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    const data = await res.json();
+    setLinkedinSuggestions(data.suggestions || null);
+    setLinkedinLoading(false);
+  };
+
+  const copyToClipboard = (text: string, index: number) => {
+    navigator.clipboard.writeText(text);
+    setCopiedIndex(index);
+    setTimeout(() => setCopiedIndex(null), 2000);
+  };
+
+  const copyAbout = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedAbout(true);
+    setTimeout(() => setCopiedAbout(false), 2000);
   };
 
   return (
@@ -574,6 +616,124 @@ export default function Dashboard() {
               </p>
             )}
           </div>
+
+          {/* LinkedIn Optimizer */}
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex justify-between items-center mb-4">
+              <div>
+                <h3 className="font-semibold">LinkedIn Profile Optimizer</h3>
+                <p className="text-xs text-gray-500 mt-0.5">AI-generated, copy-paste ready suggestions for every LinkedIn section</p>
+              </div>
+              <button
+                onClick={handleLinkedIn}
+                className="px-4 py-2 bg-blue-700 text-white rounded hover:bg-blue-800 text-sm whitespace-nowrap flex items-center gap-2"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.32 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.79M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/>
+                </svg>
+                {linkedinLoading ? "Optimizing..." : "Optimize LinkedIn"}
+              </button>
+            </div>
+
+            {linkedinSuggestions && (
+              <div className="flex flex-col gap-6">
+
+                {/* Headline Options */}
+                <div>
+                  <p className="text-sm font-semibold text-gray-700 mb-2">🎯 Headline Options</p>
+                  <p className="text-xs text-gray-400 mb-3">Click any headline to copy it to your clipboard</p>
+                  <div className="flex flex-col gap-2">
+                    {linkedinSuggestions.headline_options?.map((h: string, i: number) => (
+                      <button
+                        key={i}
+                        onClick={() => copyToClipboard(h, i)}
+                        className="text-left text-sm border rounded-lg px-4 py-3 hover:bg-blue-50 hover:border-blue-400 transition-colors flex justify-between items-center gap-3 group"
+                      >
+                        <span className="text-gray-800">{h}</span>
+                        <span className="text-xs text-gray-400 group-hover:text-blue-600 shrink-0">
+                          {copiedIndex === i ? "✅ Copied!" : "Copy"}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* About Section */}
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <p className="text-sm font-semibold text-gray-700">📝 About / Summary Section</p>
+                    <button
+                      onClick={() => copyAbout(linkedinSuggestions.about_section)}
+                      className="text-xs px-3 py-1 border rounded hover:bg-gray-100 transition-colors"
+                    >
+                      {copiedAbout ? "✅ Copied!" : "Copy"}
+                    </button>
+                  </div>
+                  <p className="text-sm text-gray-700 bg-gray-50 p-4 rounded-lg leading-relaxed whitespace-pre-line">
+                    {linkedinSuggestions.about_section}
+                  </p>
+                </div>
+
+                {/* Experience Bullets */}
+                {linkedinSuggestions.experience_bullets?.length > 0 && (
+                  <div>
+                    <p className="text-sm font-semibold text-gray-700 mb-3">💼 Experience Bullet Rewrites</p>
+                    <div className="flex flex-col gap-3">
+                      {linkedinSuggestions.experience_bullets.map((exp: any, i: number) => (
+                        <div key={i} className="border rounded-lg p-4">
+                          <p className="font-medium text-sm text-gray-800 mb-2">
+                            {exp.title} <span className="text-gray-500">@ {exp.company}</span>
+                          </p>
+                          <ul className="list-disc list-inside space-y-1">
+                            {exp.rewritten_bullets?.map((b: string, j: number) => (
+                              <li key={j} className="text-sm text-gray-700">{b}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Skills to Add */}
+                <div>
+                  <p className="text-sm font-semibold text-gray-700 mb-2">🛠️ Skills to Add / Pin (Top 15)</p>
+                  <div className="flex flex-wrap gap-2">
+                    {linkedinSuggestions.skills_to_add?.map((s: string, i: number) => (
+                      <span key={i} className="bg-blue-100 text-blue-800 text-xs px-3 py-1 rounded-full font-medium">
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Featured Section Ideas */}
+                {linkedinSuggestions.featured_section_ideas?.length > 0 && (
+                  <div>
+                    <p className="text-sm font-semibold text-gray-700 mb-2">⭐ Featured Section Ideas</p>
+                    <ul className="space-y-2">
+                      {linkedinSuggestions.featured_section_ideas.map((idea: string, i: number) => (
+                        <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
+                          <span className="text-blue-500 mt-0.5 shrink-0">→</span>
+                          {idea}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Networking CTA */}
+                {linkedinSuggestions.networking_cta && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <p className="text-sm font-semibold text-blue-800 mb-1">🤝 Connection Request Message</p>
+                    <p className="text-sm text-blue-700 italic">"{linkedinSuggestions.networking_cta}"</p>
+                  </div>
+                )}
+
+              </div>
+            )}
+          </div>
+
         </div>
       )}
     </main>

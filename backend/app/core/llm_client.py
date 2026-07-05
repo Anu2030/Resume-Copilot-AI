@@ -301,3 +301,49 @@ Return ONLY valid JSON (no markdown, no backticks) in this exact structure:
         return json.loads(cleaned)
     except json.JSONDecodeError:
         return {"error": "Failed to parse AI response", "raw_response": response_text}
+
+
+def generate_linkedin_suggestions(parsed_resume: dict, role_name: str) -> dict:
+    prompt = f"""
+You are a LinkedIn profile optimization expert helping a candidate position themselves for the role: {role_name}.
+
+Candidate's resume data (JSON):
+{json.dumps(parsed_resume, indent=2)}
+
+Generate comprehensive, copy-paste-ready LinkedIn profile suggestions tailored to this specific candidate and role.
+
+Return ONLY valid JSON (no markdown, no backticks) in this exact structure:
+
+{{
+  "headline_options": ["", "", ""],
+  "about_section": "",
+  "experience_bullets": [
+    {{
+      "title": "",
+      "company": "",
+      "rewritten_bullets": []
+    }}
+  ],
+  "skills_to_add": [],
+  "featured_section_ideas": [],
+  "networking_cta": ""
+}}
+
+Rules:
+- headline_options: exactly 3 alternative LinkedIn headlines, each under 220 characters, ordered from most impactful to most conservative. Use the format: [Role] | [Key Differentiator] | [Value Prop or Skill Stack]
+- about_section: a compelling 150-200 word first-person About/Summary section. Start with a hook (NOT "I am a..."). Reference 2-3 specific projects or achievements from their resume. End with what they are seeking.
+- experience_bullets: for each experience entry in the resume, provide 3-4 rewritten bullets using strong action verbs and quantified impact where plausible (use reasonable estimates if not given). Bullets should start with a verb.
+- skills_to_add: a list of exactly 15 skills the candidate should add or pin to their LinkedIn Skills section (mix of what they have + high-value missing skills for this role). Return as plain strings.
+- featured_section_ideas: 3-5 specific ideas for what to pin in the LinkedIn Featured section (e.g., "Pin your [project name] GitHub repo", "Write a short article about [specific topic]"). Be concrete, not generic.
+- networking_cta: a single concise sentence (under 100 chars) the candidate can use as a LinkedIn connection request message when reaching out to {role_name} professionals. Should feel human, not salesy.
+"""
+    response_text = call_llm(prompt, model="gemini")
+    cleaned = response_text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        cleaned = cleaned.replace("json\n", "", 1).replace("json", "", 1)
+
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        return {"error": "Failed to parse AI response", "raw_response": response_text}
