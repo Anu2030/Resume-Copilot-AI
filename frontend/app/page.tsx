@@ -10,8 +10,9 @@ import {
 
 export default function Home() {
   const [status, setStatus] = useState("loading...");
-  const [protectedMsg, setProtectedMsg] = useState("");
-  const { getToken, isSignedIn } = useAuth();
+  const [uploadMsg, setUploadMsg] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const { getToken } = useAuth();
 
   useEffect(() => {
     fetch("http://localhost:8000/health")
@@ -20,13 +21,31 @@ export default function Home() {
       .catch(() => setStatus("backend not reachable"));
   }, []);
 
-  const callProtectedRoute = async () => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      setSelectedFile(e.target.files[0]);
+    }
+  };
+
+  const handleUpload = async () => {
+    if (!selectedFile) {
+      setUploadMsg("Please choose a file first.");
+      return;
+    }
+    setUploadMsg("Uploading...");
+
     const token = await getToken();
-    const res = await fetch("http://localhost:8000/protected", {
+    const formData = new FormData();
+    formData.append("file", selectedFile);
+
+    const res = await fetch("http://localhost:8000/resume/upload", {
+      method: "POST",
       headers: { Authorization: `Bearer ${token}` },
+      body: formData,
     });
+
     const data = await res.json();
-    setProtectedMsg(JSON.stringify(data));
+    setUploadMsg(JSON.stringify(data));
   };
 
   return (
@@ -51,13 +70,15 @@ export default function Home() {
       <Show when="signed-in">
         <p>You are logged in!</p>
         <UserButton />
+
+        <input type="file" accept=".pdf,.docx" onChange={handleFileChange} />
         <button
-          onClick={callProtectedRoute}
+          onClick={handleUpload}
           className="px-4 py-2 bg-green-600 text-white rounded"
         >
-          Call Protected Route
+          Upload Resume
         </button>
-        {protectedMsg && <p>{protectedMsg}</p>}
+        {uploadMsg && <p className="max-w-md break-words text-sm">{uploadMsg}</p>}
       </Show>
     </main>
   );
