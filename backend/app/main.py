@@ -1,3 +1,5 @@
+from app.core.llm_client import rewrite_resume_section
+
 from app.core.scoring import calculate_role_match, calculate_ats_score
 from app.core.llm_client import get_recruiter_feedback
 
@@ -145,3 +147,18 @@ async def score_resume(resume_id: str, role_name: str, creds=Depends(clerk_auth_
     supabase.table("analyses").insert(analysis).execute()
 
     return analysis
+@app.post("/resume/rewrite/{resume_id}")
+async def rewrite_resume(resume_id: str, role_name: str, creds=Depends(clerk_auth_guard)):
+    user_id = creds.decoded.get("sub")
+
+    resume_result = supabase.table("resumes").select("*").eq("id", resume_id).eq("user_id", user_id).execute()
+    if not resume_result.data:
+        return {"error": "Resume not found or access denied"}
+
+    parsed_resume = resume_result.data[0]["parsed_json"]
+    if not parsed_resume:
+        return {"error": "Resume not parsed yet. Call /resume/parse first."}
+
+    rewritten = rewrite_resume_section(parsed_resume, role_name)
+
+    return {"resume_id": resume_id, "role": role_name, "rewritten": rewritten}

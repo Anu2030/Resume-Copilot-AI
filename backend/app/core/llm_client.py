@@ -106,3 +106,37 @@ Rules:
         return json.loads(cleaned)
     except json.JSONDecodeError:
         return {"error": "Failed to parse AI response", "raw_response": response_text}
+def rewrite_resume_section(parsed_resume: dict, role_name: str) -> dict:
+    prompt = f"""
+You are an expert resume writer helping a candidate target the role: {role_name}.
+
+Here is their current parsed resume data (JSON):
+{json.dumps(parsed_resume, indent=2)}
+
+Rewrite the resume to be more professional, quantified, and recruiter-friendly.
+Use strong action verbs, quantify impact wherever plausible, and keep it concise.
+Do NOT invent fake companies or degrees — only rephrase and strengthen what's already there.
+
+Return ONLY valid JSON (no markdown, no backticks) in this exact structure:
+
+{{
+  "rewritten_summary": "",
+  "rewritten_experience": [
+    {{"title": "", "company": "", "duration": "", "description": ""}}
+  ],
+  "rewritten_skills": [],
+  "rewritten_projects": [
+    {{"title": "", "description": "", "technologies": []}}
+  ]
+}}
+"""
+    response_text = call_llm(prompt, model="gemini")
+    cleaned = response_text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        cleaned = cleaned.replace("json\n", "", 1).replace("json", "", 1)
+
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        return {"error": "Failed to parse AI response", "raw_response": response_text}

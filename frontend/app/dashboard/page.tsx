@@ -42,6 +42,8 @@ export default function Dashboard() {
   const [role, setRole] = useState("Data Analyst");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [loadingStep, setLoadingStep] = useState("");
+  const [rewrite, setRewrite] = useState<any>(null);
+  const [rewriteLoading, setRewriteLoading] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -55,7 +57,6 @@ export default function Dashboard() {
       return;
     }
 
-    // 1. Upload
     setLoadingStep("Uploading resume...");
     const token1 = await getToken();
     const formData = new FormData();
@@ -69,7 +70,6 @@ export default function Dashboard() {
     const newResumeId = uploadData.data[0].id;
     setResumeId(newResumeId);
 
-    // 2. Parse
     setLoadingStep("Extracting resume details with AI...");
     const token2 = await getToken();
     await fetch(`http://localhost:8000/resume/parse/${newResumeId}`, {
@@ -77,7 +77,6 @@ export default function Dashboard() {
       headers: { Authorization: `Bearer ${token2}` },
     });
 
-    // 3. Score
     setLoadingStep("Scoring resume against role requirements...");
     const token3 = await getToken();
     const scoreRes = await fetch(
@@ -92,6 +91,25 @@ export default function Dashboard() {
     setLoadingStep("");
   };
 
+  const handleRewrite = async () => {
+    if (!resumeId) {
+      alert("Analyze a resume first.");
+      return;
+    }
+    setRewriteLoading(true);
+    const token = await getToken();
+    const res = await fetch(
+      `http://localhost:8000/resume/rewrite/${resumeId}?role_name=${encodeURIComponent(role)}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    const data = await res.json();
+    setRewrite(data.rewritten);
+    setRewriteLoading(false);
+  };
+
   return (
     <main className="min-h-screen bg-gray-50 p-6">
       <div className="flex justify-between items-center mb-6">
@@ -99,7 +117,6 @@ export default function Dashboard() {
         <UserButton />
       </div>
 
-      {/* Upload Section */}
       <div className="bg-white rounded-lg shadow p-6 mb-6 flex flex-col gap-4 max-w-xl">
         <h2 className="font-semibold text-lg">Upload Your Resume</h2>
         <input type="file" accept=".pdf,.docx" onChange={handleFileChange} />
@@ -132,10 +149,8 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* Results Section */}
       {analysis && (
         <div className="flex flex-col gap-6 max-w-4xl">
-          {/* Score Cards */}
           <div className="flex gap-4 flex-wrap">
             <ScoreCard label="Overall" value={analysis.overall_score} />
             <ScoreCard label="ATS Score" value={analysis.ats_score} />
@@ -143,7 +158,6 @@ export default function Dashboard() {
             <ScoreCard label="Recruiter Score" value={analysis.recruiter_score} />
           </div>
 
-          {/* Summary */}
           <div className="bg-white rounded-lg shadow p-6">
             <h3 className="font-semibold mb-2">
               Recruiter's Take ({analysis.career_level})
@@ -151,7 +165,6 @@ export default function Dashboard() {
             <p className="text-gray-700">{analysis.resume_summary}</p>
           </div>
 
-          {/* Strengths & Weaknesses */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="bg-white rounded-lg shadow p-6">
               <h3 className="font-semibold mb-2 text-green-700">Strengths</h3>
@@ -171,7 +184,6 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Skill Gap Analysis */}
           <div className="bg-white rounded-lg shadow p-6">
             <h3 className="font-semibold mb-4">Skill Gap Analysis</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -220,6 +232,78 @@ export default function Dashboard() {
                     >
                       {c}
                     </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Resume Rewrite */}
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-semibold">AI-Rewritten Resume</h3>
+              <button
+                onClick={handleRewrite}
+                className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 text-sm"
+              >
+                {rewriteLoading ? "Rewriting..." : "Rewrite Resume"}
+              </button>
+            </div>
+
+            {rewrite && (
+              <div className="flex flex-col gap-4">
+                <div>
+                  <p className="text-sm font-medium text-gray-600 mb-1">
+                    Rewritten Summary
+                  </p>
+                  <p className="text-gray-800 text-sm bg-gray-50 p-3 rounded">
+                    {rewrite.rewritten_summary}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-sm font-medium text-gray-600 mb-1">
+                    Rewritten Experience
+                  </p>
+                  {rewrite.rewritten_experience?.map((exp: any, i: number) => (
+                    <div key={i} className="bg-gray-50 p-3 rounded mb-2 text-sm">
+                      <p className="font-medium">
+                        {exp.title} — {exp.company} ({exp.duration})
+                      </p>
+                      <p className="text-gray-700 whitespace-pre-line">
+                        {exp.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <p className="text-sm font-medium text-gray-600 mb-1">
+                    Rewritten Skills
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {rewrite.rewritten_skills?.map((s: string, i: number) => (
+                      <span
+                        key={i}
+                        className="bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded-full"
+                      >
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-sm font-medium text-gray-600 mb-1">
+                    Rewritten Projects
+                  </p>
+                  {rewrite.rewritten_projects?.map((proj: any, i: number) => (
+                    <div key={i} className="bg-gray-50 p-3 rounded mb-2 text-sm">
+                      <p className="font-medium">{proj.title}</p>
+                      <p className="text-gray-700 whitespace-pre-line">
+                        {proj.description}
+                      </p>
+                    </div>
                   ))}
                 </div>
               </div>
