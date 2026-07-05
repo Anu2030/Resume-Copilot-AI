@@ -267,3 +267,37 @@ Rules:
         return json.loads(cleaned)
     except json.JSONDecodeError:
         return {"error": "Failed to parse AI response", "raw_response": response_text}
+def generate_cover_letter(parsed_resume: dict, role_name: str, company_name: str = "") -> dict:
+    company_line = f"The candidate is applying to: {company_name}." if company_name else "No specific company was provided — write a general but still personalized letter."
+
+    prompt = f"""
+You are an expert cover letter writer helping a candidate apply for the role: {role_name}.
+
+{company_line}
+
+Candidate's resume data (JSON):
+{json.dumps(parsed_resume, indent=2)}
+
+Write a compelling, professional cover letter (300-400 words) that:
+- Opens with genuine enthusiasm for the specific role
+- Highlights 2-3 of their most relevant experiences/projects with concrete detail
+- Connects their background directly to what this role likely needs
+- Closes with a confident, professional call to action
+- Uses a natural, non-generic tone (avoid cliches like "I am writing to express my interest")
+
+Return ONLY valid JSON (no markdown, no backticks) in this exact structure:
+
+{{
+  "cover_letter": ""
+}}
+"""
+    response_text = call_llm(prompt, model="gemini")
+    cleaned = response_text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        cleaned = cleaned.replace("json\n", "", 1).replace("json", "", 1)
+
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        return {"error": "Failed to parse AI response", "raw_response": response_text}

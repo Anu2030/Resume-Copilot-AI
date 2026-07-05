@@ -93,6 +93,9 @@ export default function Dashboard() {
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [interviewQuestions, setInterviewQuestions] = useState<any>(null);
   const [interviewLoading, setInterviewLoading] = useState(false);
+  const [companyName, setCompanyName] = useState("");
+  const [coverLetter, setCoverLetter] = useState("");
+  const [coverLetterLoading, setCoverLetterLoading] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -214,6 +217,27 @@ export default function Dashboard() {
     const data = await res.json();
     setInterviewQuestions(data.questions);
     setInterviewLoading(false);
+  };
+
+  const handleCoverLetter = async () => {
+    if (!resumeId) {
+      alert("Analyze a resume first.");
+      return;
+    }
+    setCoverLetterLoading(true);
+    const token = await getToken();
+    const res = await fetch(
+      `http://localhost:8000/coverletter/generate/${resumeId}?role_name=${encodeURIComponent(
+        role
+      )}&company_name=${encodeURIComponent(companyName)}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    const data = await res.json();
+    setCoverLetter(data.cover_letter || "");
+    setCoverLetterLoading(false);
   };
 
   return (
@@ -520,6 +544,34 @@ export default function Dashboard() {
                   color="text-green-700"
                 />
               </div>
+            )}
+          </div>
+
+          {/* Cover Letter */}
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
+              <h3 className="font-semibold">Cover Letter Generator</h3>
+              <div className="flex gap-2 items-center">
+                <input
+                  type="text"
+                  placeholder="Company name (optional)"
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  className="border rounded px-3 py-1.5 text-sm"
+                />
+                <button
+                  onClick={handleCoverLetter}
+                  className="px-4 py-2 bg-rose-600 text-white rounded hover:bg-rose-700 text-sm whitespace-nowrap"
+                >
+                  {coverLetterLoading ? "Writing..." : "Generate Cover Letter"}
+                </button>
+              </div>
+            </div>
+
+            {coverLetter && (
+              <p className="text-gray-800 text-sm bg-gray-50 p-4 rounded whitespace-pre-line leading-relaxed">
+                {coverLetter}
+              </p>
             )}
           </div>
         </div>
