@@ -71,3 +71,38 @@ Resume text:
         return json.loads(cleaned)
     except json.JSONDecodeError:
         return {"error": "Failed to parse AI response", "raw_response": response_text}
+
+
+def get_recruiter_feedback(parsed_resume: dict, role_name: str) -> dict:
+    prompt = f"""
+You are an experienced technical recruiter reviewing a resume for the role: {role_name}.
+
+Resume data (JSON):
+{json.dumps(parsed_resume, indent=2)}
+
+Give your assessment. Return ONLY valid JSON (no markdown, no backticks) in this exact structure:
+
+{{
+  "recruiter_score": 0,
+  "career_level": "",
+  "strengths": [],
+  "weaknesses": [],
+  "resume_summary": ""
+}}
+
+Rules:
+- recruiter_score is 0-100, reflecting overall resume quality, clarity, and impact (not just keyword match)
+- career_level should be one of: "Entry-level", "Mid-level", "Senior"
+- strengths and weaknesses should be 3-5 specific, actionable bullet points each
+- resume_summary is a 2-3 sentence recruiter's take on this candidate
+"""
+    response_text = call_llm(prompt, model="gemini")
+    cleaned = response_text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        cleaned = cleaned.replace("json\n", "", 1).replace("json", "", 1)
+
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        return {"error": "Failed to parse AI response", "raw_response": response_text}

@@ -14,6 +14,7 @@ export default function Home() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [resumeId, setResumeId] = useState<string | null>(null);
   const [parseMsg, setParseMsg] = useState("");
+  const [scoreMsg, setScoreMsg] = useState("");
   const { getToken } = useAuth();
 
   useEffect(() => {
@@ -74,6 +75,26 @@ export default function Home() {
     setParseMsg(JSON.stringify(data, null, 2));
   };
 
+  const handleScore = async () => {
+    if (!resumeId) {
+      setScoreMsg("Parse a resume first.");
+      return;
+    }
+    setScoreMsg("Scoring... this may take a few seconds.");
+
+    const token = await getToken();
+    const res = await fetch(
+      `http://localhost:8000/analysis/score/${resumeId}?role_name=Data%20Analyst`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+
+    const data = await res.json();
+    setScoreMsg(JSON.stringify(data, null, 2));
+  };
+
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-4">
       <h1 className="text-xl">Backend says: {status}</h1>
@@ -119,6 +140,20 @@ export default function Home() {
         {parseMsg && (
           <pre className="max-w-2xl whitespace-pre-wrap text-xs bg-gray-900 text-white p-4 rounded">
             {parseMsg}
+          </pre>
+        )}
+
+        {resumeId && (
+          <button
+            onClick={handleScore}
+            className="px-4 py-2 bg-orange-600 text-white rounded"
+          >
+            Score Resume (Data Analyst)
+          </button>
+        )}
+        {scoreMsg && (
+          <pre className="max-w-2xl whitespace-pre-wrap text-xs bg-gray-900 text-white p-4 rounded">
+            {scoreMsg}
           </pre>
         )}
       </Show>

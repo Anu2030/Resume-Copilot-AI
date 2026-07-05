@@ -1,3 +1,6 @@
+from app.core.scoring import calculate_role_match, calculate_ats_score
+from app.core.llm_client import get_recruiter_feedback
+
 from app.core.resume_parser import extract_text
 from app.core.llm_client import parse_resume_with_ai
 
@@ -86,3 +89,59 @@ async def parse_resume(resume_id: str, creds=Depends(clerk_auth_guard)):
     }).eq("id", resume_id).execute()
 
     return {"message": "Resume parsed successfully", "parsed_json": parsed_json}
+@app.get("/roles")
+def get_roles():
+    result = supabase.table("role_taxonomy").select("role_name").execute()
+    return {"roles": [r["role_name"] for r in result.data]}
+@app.post("/analysis/score/{resume_id}")
+async def score_resume(resume_id: str, role_name: str, creds=Depends(clerk_auth_guard)):
+    user_id = creds.decoded.get("sub")
+
+    # Fetch resume
+    resume_result = supabase.table("resumes").select("*").eq("id", resume_id).eq("user_id", user_id).execute()
+    if not resume_result.data:
+        return {"error": "Resume not found or access denied"}
+
+    parsed_resume = resume_result.data[0]["parsed_json"]
+    if not parsed_resume:
+        return {"error": "Resume not parsed yet. Call /resume/parse first."}
+
+    # Fetch taxonomy for the role
+    taxonomy_result = supabase.table("role_taxonomy").select("*").eq("role_name", role_name).execute()
+    if not taxonomy_result.data:
+        return {"error": f"Role '{role_name}' not found in taxonomy"}
+
+    taxonomy = taxonomy_result.data[0]
+
+    # Deterministic scoring
+    role_match_data = calculate_role_match(parsed_resume, taxonomy)
+    ats_score = calculate_ats_score(parsed_resume)
+
+    # AI-based recruiter scoring
+    recruiter_feedback = get_recruiter_feedback(parsed_resume, role_name)
+
+    overall_score = round(
+        (ats_score + role_match_data["role_match_percentage"] + recruiter_feedback.get("recruiter_score", 0)) / 3
+    )
+
+    analysis = {
+        "resume_id": resume_id,
+        "role": role_name,
+        "ats_score": ats_score,
+        "role_match_percentage": role_match_data["role_match_percentage"],
+        "recruiter_score": recruiter_feedback.get("recruiter_score", 0),
+        "overall_score": overall_score,
+        "matched_skills": role_match_data["matched_skills"],
+        "missing_skills": role_match_data["missing_skills"],
+        "matched_certifications": role_match_data["matched_certifications"],
+        "missing_certifications": role_match_data["missing_certifications"],
+        "career_level": recruiter_feedback.get("career_level", ""),
+        "strengths": recruiter_feedback.get("strengths", []),
+        "weaknesses": recruiter_feedback.get("weaknesses", []),
+        "resume_summary": recruiter_feedback.get("resume_summary", ""),
+    }
+
+    # Save analysis to DB
+    supabase.table("analyses").insert(analysis).execute()
+
+    return analysis
