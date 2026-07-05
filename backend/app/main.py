@@ -5,7 +5,7 @@ from app.core.llm_client import get_recruiter_feedback
 from app.core.llm_client import recommend_projects
 from app.core.resume_parser import extract_text
 from app.core.llm_client import parse_resume_with_ai
-
+from app.core.llm_client import generate_interview_questions
 from fastapi import FastAPI, Depends, Request, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.auth import clerk_auth_guard
@@ -218,3 +218,18 @@ async def get_project_recommendations(resume_id: str, role_name: str, creds=Depe
     recommendations = recommend_projects(missing_skills, role_name)
 
     return {"resume_id": resume_id, "role": role_name, "recommendations": recommendations}
+@app.post("/interview/questions/{resume_id}")
+async def get_interview_questions(resume_id: str, role_name: str, creds=Depends(clerk_auth_guard)):
+    user_id = creds.decoded.get("sub")
+
+    resume_result = supabase.table("resumes").select("*").eq("id", resume_id).eq("user_id", user_id).execute()
+    if not resume_result.data:
+        return {"error": "Resume not found or access denied"}
+
+    parsed_resume = resume_result.data[0]["parsed_json"]
+    if not parsed_resume:
+        return {"error": "Resume not parsed yet."}
+
+    questions = generate_interview_questions(parsed_resume, role_name)
+
+    return {"resume_id": resume_id, "role": role_name, "questions": questions}

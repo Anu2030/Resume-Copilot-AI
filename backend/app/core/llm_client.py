@@ -233,3 +233,37 @@ Return ONLY valid JSON (no markdown, no backticks) in this exact structure:
         return json.loads(cleaned)
     except json.JSONDecodeError:
         return {"error": "Failed to parse AI response", "raw_response": response_text}
+def generate_interview_questions(parsed_resume: dict, role_name: str) -> dict:
+    prompt = f"""
+You are an interview coach preparing a candidate for a {role_name} interview.
+
+Candidate's resume data (JSON):
+{json.dumps(parsed_resume, indent=2)}
+
+Generate interview questions this candidate should prepare for, tailored to their specific background and the target role.
+
+Return ONLY valid JSON (no markdown, no backticks) in this exact structure:
+
+{{
+  "hr_questions": [],
+  "technical_questions": [],
+  "resume_based_questions": [],
+  "behavioral_questions": []
+}}
+
+Rules:
+- hr_questions: 5 general HR/culture-fit questions
+- technical_questions: 5-7 role-specific technical questions based on the skills/tools in their resume
+- resume_based_questions: 5 questions that specifically probe details from their actual projects/experience (reference specific things they did)
+- behavioral_questions: 5 STAR-format behavioral questions relevant to this role
+"""
+    response_text = call_llm(prompt, model="gemini")
+    cleaned = response_text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        cleaned = cleaned.replace("json\n", "", 1).replace("json", "", 1)
+
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        return {"error": "Failed to parse AI response", "raw_response": response_text}

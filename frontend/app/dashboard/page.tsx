@@ -64,6 +64,20 @@ function RoadmapPhase({ title, phase }: { title: string; phase: any }) {
   );
 }
 
+function QuestionList({ title, questions, color }: { title: string; questions: string[]; color: string }) {
+  if (!questions || questions.length === 0) return null;
+  return (
+    <div className="bg-gray-50 rounded-lg p-4">
+      <h4 className={`font-semibold mb-2 ${color}`}>{title}</h4>
+      <ol className="list-decimal list-inside text-sm text-gray-700 space-y-2">
+        {questions.map((q, i) => (
+          <li key={i}>{q}</li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { getToken } = useAuth();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -77,6 +91,8 @@ export default function Dashboard() {
   const [roadmapLoading, setRoadmapLoading] = useState(false);
   const [projects, setProjects] = useState<any[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
+  const [interviewQuestions, setInterviewQuestions] = useState<any>(null);
+  const [interviewLoading, setInterviewLoading] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -179,6 +195,25 @@ export default function Dashboard() {
     const data = await res.json();
     setProjects(data.recommendations?.projects || []);
     setProjectsLoading(false);
+  };
+
+  const handleInterviewQuestions = async () => {
+    if (!resumeId) {
+      alert("Analyze a resume first.");
+      return;
+    }
+    setInterviewLoading(true);
+    const token = await getToken();
+    const res = await fetch(
+      `http://localhost:8000/interview/questions/${resumeId}?role_name=${encodeURIComponent(role)}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    const data = await res.json();
+    setInterviewQuestions(data.questions);
+    setInterviewLoading(false);
   };
 
   return (
@@ -446,6 +481,44 @@ export default function Dashboard() {
                     </p>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+
+          {/* Interview Questions */}
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-semibold">Interview Preparation</h3>
+              <button
+                onClick={handleInterviewQuestions}
+                className="px-4 py-2 bg-cyan-600 text-white rounded hover:bg-cyan-700 text-sm"
+              >
+                {interviewLoading ? "Generating..." : "Generate Interview Questions"}
+              </button>
+            </div>
+
+            {interviewQuestions && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <QuestionList
+                  title="HR Questions"
+                  questions={interviewQuestions.hr_questions}
+                  color="text-blue-700"
+                />
+                <QuestionList
+                  title="Technical Questions"
+                  questions={interviewQuestions.technical_questions}
+                  color="text-purple-700"
+                />
+                <QuestionList
+                  title="Resume-Based Questions"
+                  questions={interviewQuestions.resume_based_questions}
+                  color="text-orange-700"
+                />
+                <QuestionList
+                  title="Behavioral Questions"
+                  questions={interviewQuestions.behavioral_questions}
+                  color="text-green-700"
+                />
               </div>
             )}
           </div>
